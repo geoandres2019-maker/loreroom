@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="theme-color" content="#18181b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Loreroom Store | Catálogo de Ropa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter & Playfair Display para toque boutique -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body { max-width: 100vw; overflow-x: hidden; background-color: #fafaf9; color: #18181b; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0.7; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .mobile-sheet-enter { animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Notificaciones flotantes -->
+    <div id="toast-container" class="fixed top-20 sm:top-auto sm:bottom-4 left-1/2 sm:left-4 -translate-x-1/2 sm:translate-x-0 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- ENCABEZADO DE LA TIENDA LOREROOM                                      -->
+    <!-- ===================================================================== -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 sm:h-20 gap-2">
+                
+                <!-- Marca / Logo -->
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-zinc-900 text-amber-400 flex items-center justify-center shadow-sm shrink-0">
+                        <i data-lucide="shopping-bag" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                    <div class="truncate">
+                        <h1 class="font-serif text-lg sm:text-2xl font-extrabold tracking-tight text-zinc-900 leading-none truncate">LOREROOM</h1>
+                        <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-stone-500 font-semibold mt-1 truncate">Apparel &amp; Fashion</p>
+                    </div>
+                </div>
+
+                <!-- Acciones táctiles optimizadas (100% vista limpia para clientes) -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button onclick="syncCatalog()" class="p-2.5 rounded-xl bg-stone-100 active:bg-stone-200 hover:bg-stone-200 text-zinc-700 transition" title="Actualizar disponibilidad">
+                        <i id="sync-icon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- Botón Carrito -->
+                    <button onclick="toggleCartDrawer()" class="relative inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm active:scale-95 transition">
+                        <i data-lucide="shopping-cart" class="w-4 h-4 text-amber-400"></i>
+                        <span>Pedido</span>
+                        <span id="cart-badge" class="px-1.5 py-0.5 text-[11px] font-extrabold rounded-full bg-amber-400 text-zinc-950">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL OCULTO DE CONFIGURACIÓN (SOLO ACCESIBLE CON ?admin=1 EN LA URL) -->
+    <!-- ===================================================================== -->
+    <section id="config-panel" class="hidden bg-zinc-900 text-white border-b border-zinc-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-800">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i> Configuración Privada del Propietario
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a id="btn-open-google-sheet" href="#" target="_blank" rel="noopener" class="hidden px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="sheet" class="w-4 h-4"></i>
+                        <span>Editar Inventario en Google Sheet</span>
+                    </a>
+                    <button onclick="openHelpModal()" class="px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 font-semibold text-xs rounded-xl transition">
+                        Ver Guía y Script de Descuento Automático
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                <div class="lg:col-span-5">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-300 mb-1.5">
+                        1. Enlace de tu Google Sheet ("Cualquier persona: Lector")
+                    </label>
+                    <input type="url" id="sheet-url-input" placeholder="https://docs.google.com/spreadsheets/d/1ABC...xyz/edit#gid=0"
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-400">
+                </div>
+
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-300 mb-1.5">
+                        2. WhatsApp de Pedidos (Ej: 593991234567)
+                    </label>
+                    <input type="tel" id="whatsapp-input" placeholder="593991234567"
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-amber-400">
+                </div>
+
+                <div class="lg:col-span-3 flex gap-2">
+                    <button onclick="saveStoreConfig()" class="flex-1 px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-sm rounded-xl transition">
+                        Conectar
+                    </button>
+                    <button onclick="copyShareLink()" class="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm rounded-xl transition flex items-center justify-center gap-1.5" title="Copiar enlace limpio para clientes">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                        <span>Copiar Enlace</span>
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-stone-400 pt-1 border-t border-zinc-800">
+                <span id="status-text">Mostrando catálogo de demostración</span>
+                <span>Para entrar aquí en el futuro añade <strong>?admin=1</strong> al final de tu enlace</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL GUÍA DE PUBLICACIÓN Y DESCUENTO AUTOMÁTICO EN GOOGLE SHEETS     -->
+    <!-- ===================================================================== -->
+    <div id="help-modal" onclick="if(event.target===this) closeHelpModal()" class="hidden fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-zinc-900 text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                    <i data-lucide="globe" class="w-5 h-5 text-amber-400"></i>
+                    Cómo cargar tu ropa y descontar stock automáticamente
+                </h3>
+                <button onclick="closeHelpModal()" class="p-1 text-stone-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-stone-700">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2 text-xs text-emerald-950">
+                    <p class="font-extrabold text-sm text-emerald-900">1. Solo tú cargas y editas la información desde Google Sheets</p>
+                    <p>En tu Google Sheet deja el botón <em>Compartir</em> en <strong>"Cualquier persona con el enlace: Lector"</strong>. Tus clientes nunca verán botones de edición en la tienda, y cada vez que tú agregues una foto, cambies un precio o actualices cantidades en tu hoja, la tienda lo mostrará en vivo.</p>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2 text-xs text-amber-950">
+                    <p class="font-extrabold text-sm text-amber-900">2. Descuento automático de existencia al confirmar pedido</p>
+                    <p>Cuando un cliente envía su pedido por WhatsApp, la tienda descuenta automáticamente las unidades vendidas del stock visible. Si además quieres que se reste directamente dentro de tu archivo de Google Sheets en la nube, pega este código en <strong>Extensiones &gt; Apps Script</strong> de tu hoja y pega la URL del script en <code>DEFAULT_STOCK_WEBHOOK</code> dentro del archivo HTML:</p>
+                    <pre class="bg-zinc-900 text-emerald-300 p-3 rounded-xl overflow-x-auto text-[11px] font-mono select-all">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  var items = JSON.parse(e.postData.contents).items || [];
+  var data = sheet.getDataRange().getValues();
+  items.forEach(function(sold) {
+    for (var i = 1; i &lt; data.length; i++) {
+      if (String(data[i][0]).trim() === String(sold.codigo).trim()) {
+        var actual = Number(data[i][5]) || 0;
+        sheet.getRange(i + 1, 6).setValue(Math.max(0, actual - Number(sold.qty)));
+      }
+    }
+  });
+  return ContentService.createTextOutput("OK");
+}</pre>
+                </div>
+
+                <p class="font-bold text-zinc-900 text-xs">Columnas de tu Google Sheet (Fila 1, de la A a la H):</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border border-stone-300">
+                        <thead class="bg-stone-100 font-bold">
+                            <tr>
+                                <th class="border p-2">A: codigo</th>
+                                <th class="border p-2">B: nombre</th>
+                                <th class="border p-2">C: categoria</th>
+                                <th class="border p-2">D: precio</th>
+                                <th class="border p-2">E: tallas</th>
+                                <th class="border p-2">F: stock</th>
+                                <th class="border p-2">G: foto_url</th>
+                                <th class="border p-2">H: descripcion</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-stone-50 px-5 py-3.5 safe-bottom border-t flex justify-end">
+                <button onclick="closeHelpModal()" class="w-full sm:w-auto px-5 py-2.5 bg-zinc-900 text-white font-bold text-xs rounded-xl">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- CONTENIDO PRINCIPAL DE LA TIENDA                                      -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-7 pb-24 sm:pb-12">
+
+        <!-- Barra de Búsqueda, Categorías y Orden -->
+        <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-stone-200/80 shadow-xs space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="applyFilters()" placeholder="Buscar prenda, código o categoría..."
+                        class="w-full pl-10 pr-9 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-base sm:text-sm text-zinc-900 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-zinc-900">
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-zinc-900">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <select id="sort-select" onchange="applyFilters()" class="flex-1 sm:w-48 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:border-zinc-900">
+                        <option value="default">Orden: Destacados</option>
+                        <option value="price-asc">Precio: Menor a Mayor</option>
+                        <option value="price-desc">Precio: Mayor a Menor</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Píldoras de Categorías -->
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <div id="category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+                <span id="results-label" class="hidden sm:inline text-xs font-semibold text-stone-500 whitespace-nowrap">Mostrando 0 prendas</span>
+            </div>
+        </section>
+
+        <!-- Cuadrícula de Prendas -->
+        <section>
+            <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5"></div>
+
+            <div id="empty-catalog" class="hidden bg-white rounded-2xl p-10 text-center border border-stone-200">
+                <i data-lucide="shirt" class="w-10 h-10 text-stone-300 mx-auto mb-2"></i>
+                <h3 class="font-bold text-zinc-900 text-base">No encontramos prendas</h3>
+                <p class="text-xs text-stone-500 mt-1">Prueba cambiando la categoría o limpiando tu búsqueda.</p>
+                <button onclick="resetFilters()" class="mt-4 px-4 py-2 bg-zinc-900 text-white text-xs font-bold rounded-xl">Ver todas las prendas</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Barra Flotante de Pedido en Celular -->
+    <div id="mobile-floating-cart" class="hidden sm:hidden fixed bottom-4 inset-x-3 z-30 safe-bottom">
+        <button onclick="toggleCartDrawer()" class="w-full bg-zinc-900 text-white px-4 py-3.5 rounded-2xl shadow-xl border border-zinc-700 flex items-center justify-between active:scale-98 transition">
+            <div class="flex items-center gap-2.5">
+                <span id="mobile-float-count" class="w-7 h-7 rounded-full bg-amber-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center">0</span>
+                <span class="font-bold text-sm">Ver mi pedido</span>
+            </div>
+            <span id="mobile-float-total" class="font-extrabold text-base text-amber-400">$0.00</span>
+        </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL DE DETALLE DE PRENDA (BOTTOM SHEET EN MÓVIL)                    -->
+    <!-- ===================================================================== -->
+    <div id="product-modal" onclick="if(event.target===this) closeProductModal()" class="hidden fixed inset-0 z-40 bg-zinc-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+        <div class="mobile-sheet-enter bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-200">
+            <div class="grid grid-cols-1 sm:grid-cols-2">
+                <div class="relative aspect-[4/4] sm:aspect-auto bg-stone-100">
+                    <img id="modal-img" src="" alt="Prenda" class="w-full h-full object-cover max-h-80 sm:max-h-full">
+                    <span id="modal-badge" class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-zinc-900/85 text-white"></span>
+                    <button onclick="closeProductModal()" class="sm:hidden absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 text-zinc-900 flex items-center justify-center shadow">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="p-5 sm:p-6 flex flex-col justify-between space-y-4 safe-bottom">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span id="modal-category" class="text-[11px] font-bold uppercase tracking-wider text-stone-500"></span>
+                            <button onclick="closeProductModal()" class="hidden sm:flex p-1 text-stone-400 hover:text-zinc-900">
+                                <i data-lucide="x" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                        <h3 id="modal-title" class="text-xl font-extrabold text-zinc-900 leading-tight"></h3>
+                        <p id="modal-price" class="text-2xl font-extrabold text-zinc-900"></p>
+                        <p id="modal-desc" class="text-xs sm:text-sm text-stone-600 leading-relaxed"></p>
+
+                        <div class="pt-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">Selecciona tu talla:</label>
+                        <div id="modal-sizes" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <div class="pt-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">Cantidad:</label>
+                        <div class="inline-flex items-center gap-3 bg-stone-100 p-1 rounded-xl border border-stone-200">
+                            <button type="button" onclick="changeModalQty(-1)" class="w-9 h-9 rounded-lg bg-white font-extrabold text-zinc-900 shadow-2xs active:scale-95">-</button>
+                            <span id="modal-qty-value" class="w-8 text-center font-extrabold text-sm text-zinc-900">1</span>
+                            <button type="button" onclick="changeModalQty(1)" class="w-9 h-9 rounded-lg bg-white font-extrabold text-zinc-900 shadow-2xs active:scale-95">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                        <button id="modal-add-btn" onclick="addModalProductToCart()" class="w-full py-3.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md">
+                            <i data-lucide="shopping-bag" class="w-4 h-4 text-amber-400"></i>
+                            <span>Agregar al Pedido</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- DRAWER LATERAL DEL CARRITO DE PEDIDOS                                 -->
+    <!-- ===================================================================== -->
+    <div id="cart-drawer" onclick="if(event.target===this) toggleCartDrawer()" class="hidden fixed inset-0 z-50 bg-zinc-950/70 backdrop-blur-xs flex justify-end">
+        <div class="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
+            <div class="bg-zinc-900 text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i data-lucide="shopping-cart" class="w-5 h-5 text-amber-400"></i>
+                    <span>Tu Pedido Loreroom</span>
+                </h3>
+                <button onclick="toggleCartDrawer()" class="p-1 text-stone-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="cart-items-container" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+
+            <div class="p-5 bg-stone-50 border-t border-stone-200 space-y-3 safe-bottom">
+                <div class="flex items-center justify-between text-base font-extrabold text-zinc-900">
+                    <span>Total Estimado</span>
+                    <span id="cart-total">$0.00</span>
+                </div>
+                <button onclick="sendOrderToWhatsApp()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md active:scale-95 transition">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Enviar Pedido por WhatsApp</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pie de página -->
+    <footer class="bg-white border-t border-stone-200 py-5 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500">
+            <p class="font-bold text-zinc-800">LOREROOM STORE &copy; 2026</p>
+            <p>Catálogo Digital Sincronizado con Google Sheets</p>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT DE LA TIENDA                                               -->
+    <!-- ===================================================================== -->
+    <script>
+        // =====================================================================
+        // CONFIGURACIÓN FIJA DEL PROPIETARIO (OPCIONAL: PEGA AQUÍ TUS ENLACES)
+        // Si los pegas aquí antes de subir tu index.html, funcionará directo
+        // sin necesidad de parámetros extra en el enlace.
+        // =====================================================================
+        const DEFAULT_SHEET_URL = '';      // Ej: 'https://docs.google.com/spreadsheets/d/1ABC.../edit#gid=0'
+        const DEFAULT_WHATSAPP = '';       // Ej: '593991234567'
+        const DEFAULT_STOCK_WEBHOOK = '';  // Opcional: URL de Apps Script para restar stock en Google Sheets
+
+        let products = [];
+        let filteredProducts = [];
+        let cart = [];
+        let selectedCategory = 'Todas';
+        let activeModalProduct = null;
+        let activeModalSize = '';
+        let activeModalQty = 1;
+        let sheetUrl = '';
+        let whatsappNumber = '';
+
+        // Catálogo de ejemplo con fotos de ropa
+        const demoProducts = [
+            {
+                codigo: 'LRM-101',
+                nombre: 'Camisa Oxford Slim Fit',
+                categoria: 'Hombre',
+                precio: 34.90,
+                tallas: ['S', 'M', 'L', 'XL'],
+                stock: 15,
+                descripcion: 'Camisa de algodón transpirable corte moderno, ideal para oficina o eventos casuales.',
+                foto: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=700&q=80'
+            },
+            {
+                codigo: 'LRM-102',
+                nombre: 'Vestido Midi Floral Verano',
+                categoria: 'Mujer',
+                precio: 48.00,
+                tallas: ['XS', 'S', 'M', 'L'],
+                stock: 8,
+                descripcion: 'Vestido ligero con caída fluida y cintura ajustable, fresco y elegante.',
+                foto: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=700&q=80'
+            },
+            {
+                codigo: 'LRM-103',
+                nombre: 'Chaqueta Denim Clásica',
+                categoria: 'Unisex',
+                precio: 59.50,
+                tallas: ['S', 'M', 'L'],
+                stock: 5,
+                descripcion: 'Chaqueta de mezclilla resistente con acabados metálicos y bolsillos frontales.',
+                foto: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=700&q=80'
+            },
+            {
+                codigo: 'LRM-104',
+                nombre: 'Blazer Sastre Minimalista',
+                categoria: 'Mujer',
+                precio: 65.00,
+                tallas: ['S', 'M', 'L'],
+                stock: 10,
+                descripcion: 'Blazer estructurado de corte impecable para elevar cualquier conjunto.',
+                foto: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=700&q=80'
+            },
+            {
+                codigo: 'LRM-105',
+                nombre: 'Pantalón Chino Gabardina',
+                categoria: 'Hombre',
+                precio: 42.00,
+                tallas: ['30', '32', '34', '36'],
+                stock: 14,
+                descripcion: 'Pantalón cómodo con elasticidad sutil y acabado suave al tacto.',
+                foto: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=700&q=80'
+            },
+            {
+                codigo: 'LRM-106',
+                nombre: 'Camiseta Básica Algodón Pima',
+                categoria: 'Hombre',
+                precio: 19.90,
+                tallas: ['S', 'M', 'L', 'XL'],
+                stock: 0,
+                descripcion: 'Camiseta esencial de cuello redondo confeccionada en 100% algodón premium.',
+                foto: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=700&q=80'
+            }
+        ];
+
+        window.onload = function () {
+            lucide.createIcons();
+            const params = new URLSearchParams(window.location.search);
+            const pSheet = params.get('sheet');
+            const pWa = params.get('wa');
+            const isOwnerConfig = params.get('admin') === '1';
+
+            // Mostrar panel de enlace solo si tú abres la página con ?admin=1
+            if (isOwnerConfig) {
+                document.getElementById('config-panel').classList.remove('hidden');
+            }
+
+            sheetUrl = pSheet ? decodeURIComponent(pSheet) : (DEFAULT_SHEET_URL || localStorage.getItem('vnd_clothing_sheet') || '');
+            whatsappNumber = pWa ? decodeURIComponent(pWa) : (DEFAULT_WHATSAPP || localStorage.getItem('vnd_clothing_wa') || '');
+
+            if (sheetUrl) {
+                localStorage.setItem('vnd_clothing_sheet', sheetUrl);
+                document.getElementById('sheet-url-input').value = sheetUrl;
+                updateGoogleSheetDirectLink(sheetUrl);
+            }
+            if (whatsappNumber) {
+                localStorage.setItem('vnd_clothing_wa', whatsappNumber);
+                document.getElementById('whatsapp-input').value = whatsappNumber;
+            }
+
+            syncCatalog();
+        };
+
+        // --- CONEXIÓN CON GOOGLE SHEETS Y CONVERSIÓN DE IMÁGENES ---
+        function parseGoogleSheetUrl(url) {
+            if (!url) return null;
+            const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+            if (!idMatch) return null;
+            const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
+            return { id: idMatch[1], gid: gidMatch ? gidMatch[1] : '0' };
+        }
+
+        function formatImageUrl(rawUrl) {
+            const fallback = 'https://placehold.co/600x750/e7e5e4/57534e?text=Loreroom+Prenda';
+            if (!rawUrl || !rawUrl.trim()) return fallback;
+            const clean = rawUrl.trim();
+            const driveMatch = clean.match(/\/file\/d\/([a-zA-Z0-9-_]+)/) || clean.match(/[?&]id=([a-zA-Z0-9-_]+)/);
+            if (clean.includes('drive.google.com') && driveMatch) {
+                return `https://lh3.googleusercontent.com/d/${driveMatch[1]}=w800`;
+            }
+            return clean;
+        }
+
+        function fetchCatalogFromGoogleSheet(sheetId, gid) {
+            return new Promise((resolve, reject) => {
+                const cbName = 'loreroomSheetCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+                const script = document.createElement('script');
+
+                const timer = setTimeout(() => {
+                    cleanup();
+                    reject(new Error('Tiempo agotado al leer Google Sheet.'));
+                }, 9000);
+
+                function cleanup() {
+                    clearTimeout(timer);
+                    delete window[cbName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+
+                window[cbName] = function (res) {
+                    cleanup();
+                    if (!res || res.status === 'error' || !res.table) {
+                        reject(new Error('La hoja está privada. En Compartir elige "Cualquier persona con el enlace".'));
+                        return;
+                    }
+
+                    const rows = res.table.rows || [];
+                    const list = [];
+
+                    rows.forEach((row, idx) => {
+                        const c = row.c || [];
+                        const val = (i) => (c[i] && c[i].v !== null && c[i].v !== undefined) ? String(c[i].v).trim() : '';
+
+                        const code = val(0);
+                        const name = val(1);
+                        if (idx === 0 && (code.toLowerCase() === 'codigo' || code.toLowerCase() === 'código' || name.toLowerCase() === 'nombre')) return;
+                        if (!code && !name) return;
+
+                        const category = val(2) || 'General';
+                        const priceNum = parseFloat(val(3).replace(/[^0-9.]/g, '')) || 0;
+                        const sizesRaw = val(4) || 'S, M, L';
+                        const stockNum = parseInt(val(5).replace(/[^0-9-]/g, ''), 10);
+                        const photoRaw = val(6);
+                        const descRaw = val(7);
+
+                        list.push({
+                            codigo: code || `LRM-${idx + 1}`,
+                            nombre: name || 'Prenda Loreroom',
+                            categoria: category,
+                            precio: priceNum,
+                            tallas: sizesRaw.split(',').map(s => s.trim()).filter(Boolean),
+                            stock: isNaN(stockNum) ? 1 : stockNum,
+                            foto: formatImageUrl(photoRaw),
+                            descripcion: descRaw || 'Prenda exclusiva de colección Loreroom.'
+                        });
+                    });
+
+                    resolve(list);
+                };
+
+                script.onerror = function () {
+                    cleanup();
+                    reject(new Error('No se pudo conectar con Google Sheets.'));
+                };
+
+                script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?gid=${gid}&tqx=responseHandler:${cbName}&_t=${Date.now()}`;
+                document.body.appendChild(script);
+            });
+        }
+
+        async function syncCatalog() {
+            const icon = document.getElementById('sync-icon');
+            const statusText = document.getElementById('status-text');
+            icon.classList.add('animate-spin');
+
+            if (!sheetUrl) {
+                products = JSON.parse(JSON.stringify(demoProducts));
+                statusText.textContent = 'Mostrando catálogo de demostración';
+                renderCategories();
+                applyFilters();
+                icon.classList.remove('animate-spin');
+                return;
+            }
+
+            const parsed = parseGoogleSheetUrl(sheetUrl);
+            if (!parsed) {
+                icon.classList.remove('animate-spin');
+                return showToast('Enlace de Google Sheets no válido', 'error');
+            }
+
+            try {
+                statusText.textContent = 'Sincronizando prendas con Google Sheets...';
+                products = await fetchCatalogFromGoogleSheet(parsed.id, parsed.gid);
+                statusText.textContent = `Conectado con Google Sheets (${products.length} prendas)`;
+                renderCategories();
+                applyFilters();
+            } catch (err) {
+                if (products.length === 0) {
+                    products = JSON.parse(JSON.stringify(demoProducts));
+                    renderCategories();
+                    applyFilters();
+                }
+                statusText.textContent = 'Error de acceso a Google Sheet';
+                showToast(err.message, 'error');
+            } finally {
+                icon.classList.remove('animate-spin');
+            }
+        }
+
+        function updateGoogleSheetDirectLink(url) {
+            const linkBtn = document.getElementById('btn-open-google-sheet');
+            const parsed = parseGoogleSheetUrl(url);
+            if (parsed) {
+                linkBtn.href = `https://docs.google.com/spreadsheets/d/${parsed.id}/edit#gid=${parsed.gid}`;
+                linkBtn.classList.remove('hidden');
+            } else {
+                linkBtn.classList.add('hidden');
+            }
+        }
+
+        function saveStoreConfig() {
+            const urlVal = document.getElementById('sheet-url-input').value.trim();
+            const waVal = document.getElementById('whatsapp-input').value.trim().replace(/[^0-9]/g, '');
+
+            if (urlVal && !parseGoogleSheetUrl(urlVal)) {
+                return showToast('El enlace debe ser de Google Sheets', 'error');
+            }
+
+            sheetUrl = urlVal;
+            whatsappNumber = waVal;
+            localStorage.setItem('vnd_clothing_sheet', sheetUrl);
+            localStorage.setItem('vnd_clothing_wa', whatsappNumber);
+            updateGoogleSheetDirectLink(sheetUrl);
+            syncCatalog();
+            showToast('Configuración conectada', 'success');
+        }
+
+        function copyShareLink() {
+            const base = window.location.origin + window.location.pathname;
+            const params = new URLSearchParams();
+            if (sheetUrl) params.set('sheet', sheetUrl);
+            if (whatsappNumber) params.set('wa', whatsappNumber);
+            const fullUrl = params.toString() ? `${base}?${params.toString()}` : base;
+
+            const ta = document.createElement('textarea');
+            ta.value = fullUrl;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Enlace limpio copiado para compartir con clientes', 'success');
+        }
+
+        // --- CATEGORÍAS, FILTROS Y CUADRÍCULA DE PRENDAS ---
+        function renderCategories() {
+            const container = document.getElementById('category-pills');
+            const cats = ['Todas', ...new Set(products.map(p => p.categoria))];
+            container.innerHTML = cats.map(cat => {
+                const active = selectedCategory === cat;
+                return `
+                    <button onclick="selectCategory('${escapeHtml(cat)}')"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${active ? 'bg-zinc-900 text-white shadow-xs' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}">
+                        ${escapeHtml(cat)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            renderCategories();
+            applyFilters();
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search').classList.add('hidden');
+            applyFilters();
+        }
+
+        function resetFilters() {
+            selectedCategory = 'Todas';
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search').classList.add('hidden');
+            document.getElementById('sort-select').value = 'default';
+            renderCategories();
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const q = document.getElementById('search-input').value.trim().toLowerCase();
+            const sort = document.getElementById('sort-select').value;
+            document.getElementById('clear-search').classList.toggle('hidden', !q);
+
+            filteredProducts = products.filter(p => {
+                const matchCat = selectedCategory === 'Todas' || p.categoria === selectedCategory;
+                const matchQ = !q || p.nombre.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q);
+                return matchCat && matchQ;
+            });
+
+            if (sort === 'price-asc') filteredProducts.sort((a, b) => a.precio - b.precio);
+            else if (sort === 'price-desc') filteredProducts.sort((a, b) => b.precio - a.precio);
+
+            const countText = `${filteredProducts.length} ${filteredProducts.length === 1 ? 'prenda' : 'prendas'}`;
+            document.getElementById('results-label').textContent = `Mostrando ${countText}`;
+            renderCatalogGrid();
+        }
+
+        function getAvailableStock(item) {
+            const inCart = cart.filter(c => c.codigo === item.codigo).reduce((s, c) => s + c.qty, 0);
+            return Math.max(0, item.stock - inCart);
+        }
+
+        function renderCatalogGrid() {
+            const grid = document.getElementById('catalog-grid');
+            const empty = document.getElementById('empty-catalog');
+            const fallbackImg = 'https://placehold.co/600x750/e7e5e4/57534e?text=Loreroom+Prenda';
+
+            if (filteredProducts.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            empty.classList.add('hidden');
+            grid.innerHTML = filteredProducts.map(item => {
+                const available = getAvailableStock(item);
+                const isSoldOut = available <= 0;
+
+                return `
+                    <article onclick="openProductModal('${escapeHtml(item.codigo)}')"
+                        class="group cursor-pointer bg-white rounded-2xl overflow-hidden border border-stone-200/80 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col">
+                        
+                        <div class="relative aspect-[4/5] bg-stone-100 overflow-hidden">
+                            <img src="${escapeHtml(item.foto)}" onerror="this.onerror=null;this.src='${fallbackImg}';"
+                                alt="${escapeHtml(item.nombre)}"
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isSoldOut ? 'opacity-60 grayscale' : ''}">
+                            
+                            <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider bg-white/90 backdrop-blur-xs text-zinc-800 shadow-xs">
+                                ${escapeHtml(item.categoria)}
+                            </span>
+
+                            ${isSoldOut
+                                ? '<span class="absolute inset-x-0 bottom-0 bg-zinc-900/90 text-white text-center py-1.5 text-xs font-extrabold uppercase tracking-wider">Agotado</span>'
+                                : `<span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-zinc-900/85 text-amber-300 backdrop-blur-xs">Tallas: ${escapeHtml(item.tallas.join(' · '))}</span>`
+                            }
+                        </div>
+
+                        <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between space-y-2">
+                            <div>
+                                <p class="text-[10px] font-mono font-bold text-stone-400 uppercase">${escapeHtml(item.codigo)}</p>
+                                <h3 class="font-bold text-zinc-900 text-xs sm:text-sm line-clamp-2 mt-0.5 leading-snug">${escapeHtml(item.nombre)}</h3>
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-stone-100">
+                                <span class="text-base sm:text-lg font-extrabold text-zinc-900">$${item.precio.toFixed(2)}</span>
+                                <span class="text-[11px] font-bold ${isSoldOut ? 'text-rose-500' : 'text-emerald-600'}">
+                                    ${isSoldOut ? 'Sin stock' : `${available} disp.`}
+                                </span>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // --- MODAL DE PRENDA ---
+        function openProductModal(codigo) {
+            const item = products.find(p => p.codigo === codigo);
+            if (!item) return;
+
+            const available = getAvailableStock(item);
+            activeModalProduct = item;
+            activeModalSize = item.tallas[0] || 'Única';
+            activeModalQty = 1;
+            document.getElementById('modal-qty-value').textContent = '1';
+
+            const fallbackImg = 'https://placehold.co/600x750/e7e5e4/57534e?text=Loreroom+Prenda';
+            const imgEl = document.getElementById('modal-img');
+            imgEl.src = item.foto;
+            imgEl.onerror = function () { this.src = fallbackImg; };
+
+            document.getElementById('modal-badge').textContent = available > 0 ? `Disponible (${available})` : 'Agotado';
+            document.getElementById('modal-category').textContent = `${item.categoria} · ${item.codigo}`;
+            document.getElementById('modal-title').textContent = item.nombre;
+            document.getElementById('modal-price').textContent = `$${item.precio.toFixed(2)}`;
+            document.getElementById('modal-desc').textContent = item.descripcion;
+
+            renderModalSizes();
+
+            const addBtn = document.getElementById('modal-add-btn');
+            if (available <= 0) {
+                addBtn.disabled = true;
+                addBtn.className = 'w-full py-3.5 px-4 rounded-xl bg-stone-200 text-stone-500 font-bold text-sm cursor-not-allowed';
+                addBtn.innerHTML = '<span>Prenda Agotada</span>';
+            } else {
+                addBtn.disabled = false;
+                addBtn.className = 'w-full py-3.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-95 transition';
+                addBtn.innerHTML = '<i data-lucide="shopping-bag" class="w-4 h-4 text-amber-400"></i><span>Agregar al Pedido</span>';
+            }
+
+            document.getElementById('product-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function changeModalQty(delta) {
+            if (!activeModalProduct) return;
+            const maxAvail = getAvailableStock(activeModalProduct);
+            if (maxAvail <= 0) return;
+            const next = activeModalQty + delta;
+            if (next < 1) return;
+            if (next > maxAvail) {
+                showToast(`Solo quedan ${maxAvail} unidades disponibles`, 'info');
+                return;
+            }
+            activeModalQty = next;
+            document.getElementById('modal-qty-value').textContent = String(activeModalQty);
+        }
+
+        function renderModalSizes() {
+            const container = document.getElementById('modal-sizes');
+            container.innerHTML = activeModalProduct.tallas.map(size => {
+                const selected = size === activeModalSize;
+                return `
+                    <button onclick="selectModalSize('${escapeHtml(size)}')"
+                        class="min-w-[44px] min-h-[42px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold border transition active:scale-95 ${selected ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs' : 'bg-white text-zinc-700 border-stone-300 hover:border-zinc-900'}">
+                        ${escapeHtml(size)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectModalSize(size) {
+            activeModalSize = size;
+            renderModalSizes();
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+        }
+
+        // --- CARRITO DE PEDIDOS Y DESCUENTO AUTOMÁTICO DE EXISTENCIA ---
+        function addModalProductToCart() {
+            if (!activeModalProduct) return;
+            const maxAvail = getAvailableStock(activeModalProduct);
+            if (maxAvail <= 0) return showToast('Esta prenda ya no tiene stock disponible', 'error');
+
+            const qtyToAdd = Math.min(activeModalQty, maxAvail);
+            const existing = cart.find(c => c.codigo === activeModalProduct.codigo && c.talla === activeModalSize);
+            if (existing) {
+                existing.qty += qtyToAdd;
+            } else {
+                cart.push({
+                    codigo: activeModalProduct.codigo,
+                    nombre: activeModalProduct.nombre,
+                    precio: activeModalProduct.precio,
+                    foto: activeModalProduct.foto,
+                    talla: activeModalSize,
+                    qty: qtyToAdd
+                });
+            }
+
+            updateCartUI();
+            renderCatalogGrid();
+            closeProductModal();
+            showToast(`Agregado: ${qtyToAdd}x ${activeModalProduct.nombre} (Talla ${activeModalSize})`, 'success');
+        }
+
+        function updateCartQty(index, delta) {
+            const item = cart[index];
+            const prod = products.find(p => p.codigo === item.codigo);
+            if (delta > 0 && prod && getAvailableStock(prod) <= 0) {
+                return showToast('Has alcanzado el máximo disponible en existencia', 'info');
+            }
+            item.qty += delta;
+            if (item.qty <= 0) cart.splice(index, 1);
+            updateCartUI();
+            renderCatalogGrid();
+        }
+
+        function updateCartUI() {
+            const totalItems = cart.reduce((sum, i) => sum + i.qty, 0);
+            const totalAmount = cart.reduce((sum, i) => sum + (i.precio * i.qty), 0);
+
+            document.getElementById('cart-badge').textContent = totalItems;
+            document.getElementById('cart-total').textContent = `$${totalAmount.toFixed(2)}`;
+
+            const mobileFloat = document.getElementById('mobile-floating-cart');
+            if (mobileFloat) {
+                if (totalItems > 0) {
+                    mobileFloat.classList.remove('hidden');
+                    document.getElementById('mobile-float-count').textContent = totalItems;
+                    document.getElementById('mobile-float-total').textContent = `$${totalAmount.toFixed(2)}`;
+                } else {
+                    mobileFloat.classList.add('hidden');
+                }
+            }
+
+            const container = document.getElementById('cart-items-container');
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-stone-400">
+                        <i data-lucide="shopping-bag" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm font-semibold">Tu carrito está vacío</p>
+                        <p class="text-xs mt-1">Selecciona una prenda del catálogo para comenzar.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = cart.map((item, idx) => `
+                <div class="flex items-center gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200">
+                    <img src="${escapeHtml(item.foto)}" class="w-16 h-20 rounded-lg object-cover bg-stone-200 shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-xs sm:text-sm font-bold text-zinc-900 truncate">${escapeHtml(item.nombre)}</h4>
+                        <p class="text-xs text-stone-500 mt-0.5">Talla: <strong>${escapeHtml(item.talla)}</strong> · $${item.precio.toFixed(2)}</p>
+                        <div class="flex items-center gap-2.5 mt-2">
+                            <button onclick="updateCartQty(${idx}, -1)" class="w-8 h-8 rounded-lg bg-white border border-stone-300 font-bold text-sm active:bg-stone-100">-</button>
+                            <span class="text-xs sm:text-sm font-extrabold min-w-[20px] text-center">${item.qty}</span>
+                            <button onclick="updateCartQty(${idx}, 1)" class="w-8 h-8 rounded-lg bg-white border border-stone-300 font-bold text-sm active:bg-stone-100">+</button>
+                        </div>
+                    </div>
+                    <span class="text-xs sm:text-sm font-extrabold text-zinc-900">$${(item.precio * item.qty).toFixed(2)}</span>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function toggleCartDrawer() {
+            updateCartUI();
+            document.getElementById('cart-drawer').classList.toggle('hidden');
+        }
+
+        function sendOrderToWhatsApp() {
+            if (cart.length === 0) return showToast('Agrega al menos una prenda a tu pedido', 'error');
+
+            const lines = cart.map(i => `• ${i.qty}x ${i.nombre} (${i.codigo}) - Talla: ${i.talla} -> $${(i.precio * i.qty).toFixed(2)}`);
+            const total = cart.reduce((sum, i) => sum + (i.precio * i.qty), 0);
+            const purchasedSnapshot = JSON.parse(JSON.stringify(cart));
+
+            // Descuento automático de existencia en el catálogo
+            purchasedSnapshot.forEach(sold => {
+                const prod = products.find(p => p.codigo === sold.codigo);
+                if (prod) {
+                    prod.stock = Math.max(0, prod.stock - sold.qty);
+                }
+            });
+
+            // Si configuraste el webhook opcional de Google Sheets, descuenta también en la nube
+            if (DEFAULT_STOCK_WEBHOOK) {
+                fetch(DEFAULT_STOCK_WEBHOOK, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ items: purchasedSnapshot })
+                }).catch(() => {});
+            }
+
+            cart = [];
+            updateCartUI();
+            renderCatalogGrid();
+            document.getElementById('cart-drawer').classList.add('hidden');
+            showToast('Pedido enviado y existencia actualizada automáticamente', 'success');
+
+            const message = `¡Hola Loreroom Store! Quisiera realizar el siguiente pedido:\n\n${lines.join('\n')}\n\n*Total: $${total.toFixed(2)}*`;
+            const encoded = encodeURIComponent(message);
+            const waUrl = whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+
+            window.open(waUrl, '_blank', 'noopener');
+        }
+
+        // --- UTILIDADES ---
+        function openHelpModal() { document.getElementById('help-modal').classList.remove('hidden'); }
+        function closeHelpModal() { document.getElementById('help-modal').classList.add('hidden'); }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-zinc-900 text-white' };
+            el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold pointer-events-auto transition-all`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3500);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
